@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>NutriLab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:search" content="NutriLab: aplicación de análisis nutricional en español con varias pantallas (inicio, analizar recetas, explorador de alimentos, escáner, recetario, comparador, información nutricional y ajustes). Incluye una biblioteca de alimentos con macronutrientes y micronutrientes de referencia, comparador de alimentos, calculadora de recetas con desglose por ingrediente, recetario guardable, contenido educativo sobre nutrición y modo claro/oscuro. Se parece a un contador nutricional tipo MyFitnessPal, FatSecret o Yazio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --green:#16A34A;--green-d:#14532D;--green-l:#DCFCE7;
+  --bg:#F7F9F8;--surface:#FFFFFF;--surface2:#F0F2F1;--text:#111827;--muted:#6B7280;
+  --protein:#3B82F6;--carbs:#F59E0B;--fat:#8B5CF6;--fiber:#16A34A;
+  --border:rgba(17,24,39,.08);--shadow:0 4px 20px rgba(17,24,39,.06);
+  color-scheme:light;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1512;--surface:#171F1B;--surface2:#1E2722;--text:#F3F4F6;--muted:#9CA3AF;--border:rgba(255,255,255,.08);--shadow:0 4px 20px rgba(0,0,0,.4);color-scheme:dark;}}
+:root[data-theme="dark"]{--bg:#0F1512;--surface:#171F1B;--surface2:#1E2722;--text:#F3F4F6;--muted:#9CA3AF;--border:rgba(255,255,255,.08);--shadow:0 4px 20px rgba(0,0,0,.4);color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--surface)}
+a{color:inherit}
+#shell{display:flex;min-height:100%}
+#sidebar{width:230px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);padding:18px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:2px}
+#sidebar .brand{display:flex;align-items:center;gap:10px;padding:6px 8px 18px}
+.logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--green),var(--green-d));display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2.2}
+#sidebar .brand b{font-size:16.5px;font-weight:800}
+.navitem{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:11px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.navitem svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0}
+.navitem.active{background:var(--green-l);color:var(--green-d)}
+.navitem:hover:not(.active){background:var(--surface2);color:var(--text)}
+#bottomnav{display:none}
+#views{flex:1;min-width:0;padding-bottom:40px}
+.view{display:none;max-width:1180px;margin:0 auto;padding:20px 20px 30px}
+.view.active{display:block}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.topbar h1{font-size:21px;font-weight:800;margin:0}
+.topbar p{color:var(--muted);font-size:13px;margin:2px 0 0}
+.grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:var(--shadow);margin-bottom:16px}
+.card h2{font-size:14.5px;font-weight:700;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.card h2 svg{width:16px;height:16px;stroke:var(--green);fill:none;stroke-width:2.2}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px;font-weight:500}
+input,select,textarea{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-family:inherit;font-size:14px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--green)}
+.row{display:grid;gap:10px;margin-bottom:10px}
+.row.g2{grid-template-columns:1fr 1fr}
+.row.g3{grid-template-columns:1.4fr .8fr .8fr}
+button{font-family:inherit;font-size:13.5px;font-weight:600;border:none;border-radius:10px;cursor:pointer;padding:9px 14px;transition:transform .12s,opacity .15s,background .15s}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:var(--green);color:#fff}
+.btn-primary:hover{background:var(--green-d)}
+.btn-ghost{background:var(--green-l);color:var(--green-d)}
+.btn-text{background:transparent;color:var(--muted);padding:6px 8px}
+.btn-text:hover{color:var(--text)}
+.btn-danger{background:transparent;color:#DC2626;padding:6px 8px}
+.chip-filter{display:inline-flex;align-items:center;padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--surface2);color:var(--muted);cursor:pointer;border:1px solid transparent;margin:0 6px 6px 0}
+.chip-filter.on{background:var(--green-l);color:var(--green-d);border-color:var(--green)}
+.badge{display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--surface2);color:var(--muted)}
+.badge.warn{background:#FEF3C7;color:#92400E}
+.result-item,.food-row{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:12px;background:var(--bg);cursor:pointer;border:1px solid transparent;margin-bottom:7px}
+.result-item:hover,.food-row:hover{border-color:var(--green)}
+.sub{color:var(--muted);font-size:12px}
+.empty{color:var(--muted);font-size:13px;text-align:center;padding:30px 10px}
+.empty svg{width:34px;height:34px;stroke:var(--muted);fill:none;stroke-width:1.5;margin-bottom:8px}
+.ingredient{display:flex;align-items:center;gap:8px;padding:10px 2px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.ingredient:last-child{border-bottom:none}
+.ingredient .name{flex:1;min-width:120px}
+.ingredient .name b{font-size:13.5px;display:block}
+.ingredient .name span{font-size:11.5px;color:var(--muted)}
+.ingredient input[type=number]{width:58px;padding:6px;text-align:center}
+.ingredient select.unit{width:62px;padding:6px 2px;font-size:11.5px}
+.state-toggle{display:flex;border-radius:9px;overflow:hidden;border:1px solid var(--border)}
+.state-toggle button{border-radius:0;padding:5px 8px;font-size:11px;background:var(--bg);color:var(--muted)}
+.state-toggle button.on{background:var(--green);color:#fff}
+.totals{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px}
+.chip{border-radius:12px;padding:10px;text-align:center;background:var(--bg)}
+.chip b{display:block;font-size:16px}
+.chip span{font-size:10.5px;color:var(--muted)}
+.donut-wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.donut{width:140px;height:140px;border-radius:50%;flex-shrink:0;position:relative}
+.donut-center{position:absolute;inset:16px;border-radius:50%;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.donut-center b{font-size:18px}
+.donut-center span{font-size:10px;color:var(--muted)}
+.legend{display:flex;flex-direction:column;gap:7px;font-size:13px}
+.legend .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:7px}
+.legend div{display:flex;align-items:center}
+.legend b{margin-left:auto;font-weight:700}
+.save-row{display:flex;gap:8px;margin-top:14px}
+.lib-item{padding:9px 2px;border-bottom:1px solid var(--border)}
+.lib-item:last-child{border-bottom:none}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border-radius:18px 18px 0 0;max-width:560px;width:100%;max-height:85vh;overflow-y:auto;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+@media (min-width:640px){.modal-bg{align-items:center}.modal{border-radius:18px;margin:16px}}
+.nutri-table{width:100%;border-collapse:collapse;font-size:13.5px}
+.nutri-table td{padding:7px 0;border-bottom:1px solid var(--border)}
+.nutri-table td:last-child{text-align:right;font-weight:600}
+.toast{position:fixed;bottom:calc(86px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:all .25s;z-index:60}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.seg{display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;width:fit-content}
+.seg button{border-radius:0;background:var(--bg);color:var(--muted);padding:7px 14px}
+.seg button.on{background:var(--green);color:#fff}
+.edu-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:12px}
+.edu-card h3{margin:0 0 6px;font-size:14.5px}
+.edu-card p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+.bar-row{margin-bottom:10px}
+.bar-row .lbl{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px}
+.bar-track{height:8px;border-radius:5px;background:var(--surface2);overflow:hidden;display:flex}
+.bar-fill{height:100%}
+.fav-star{cursor:pointer;color:var(--muted);font-size:16px}
+.fav-star.on{color:#F59E0B}
+.note{font-size:12.5px;color:var(--muted);background:var(--surface2);padding:10px 12px;border-radius:10px;line-height:1.5}
+.note.warn{background:#FEF3C7;color:#78350F}
+.quick-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:640px){.quick-actions{grid-template-columns:repeat(2,1fr)}}
+.qa{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 10px;text-align:center;cursor:pointer}
+.qa svg{width:20px;height:20px;stroke:var(--green);fill:none;stroke-width:2;margin-bottom:6px}
+.qa span{font-size:12px;font-weight:600;display:block}
+.qa:hover{border-color:var(--green)}
+.grid-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.recipe-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:13px;cursor:pointer}
+.recipe-card:hover{border-color:var(--green)}
+.recipe-card .ph{height:70px;border-radius:10px;background:var(--green-l);display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.recipe-card .ph svg{width:24px;height:24px;stroke:var(--green-d);fill:none;stroke-width:1.8}
+.recipe-card b{font-size:13px;display:block}
+.recipe-card .sub{font-size:11px}
+.cam-box{aspect-ratio:4/3;background:var(--surface2);border-radius:14px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;overflow:hidden;position:relative}
+.cam-box video,.cam-box img{width:100%;height:100%;object-fit:cover}
+.ficha{display:none}
+@media print{header,.no-print,#sidebar,#bottomnav{display:none!important}.view{display:block!important;max-width:100%}.ficha{display:block}}
+::-webkit-scrollbar{width:7px}::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
+</style>
+</head>
+<body>
+<div id="shell">
+<nav id="sidebar" class="no-print">
+  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Z"/><circle cx="12" cy="9" r="2.3"/></svg></div><b>NutriLab</b></div>
+  <div class="navitem" data-view="inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Inicio</div>
+  <div class="navitem" data-view="analizar"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6h4l-9 12 2-9H7z"/></svg>Analizar receta</div>
+  <div class="navitem" data-view="alimentos"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Alimentos</div>
+  <div class="navitem" data-view="escaner"><svg viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 0 1 1-1h2M4 17v2a1 1 0 0 0 1 1h2M20 7V5a1 1 0 0 0-1-1h-2M20 17v2a1 1 0 0 1-1 1h-2M4 12h16"/></svg>Escáner</div>
+  <div class="navitem" data-view="recetario"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>Recetario</div>
+  <div class="navitem" data-view="comparar"><svg viewBox="0 0 24 24"><path d="M7 3v18M17 3v18M3 8h4M17 8h4M3 16h4M17 16h4"/></svg>Comparador</div>
+  <div class="navitem" data-view="aprender"><svg viewBox="0 0 24 24"><path d="M12 20V10M12 10l9-5-9-5-9 5 9 5Z"/><path d="M4 9v6c4 3 12 3 16 0V9"/></svg>Aprender</div>
+  <div class="navitem" data-view="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.36.5 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>Ajustes</div>
+</nav>
+
+<main id="views">
+
+<section class="view" id="view-inicio">
+  <div class="topbar"><div><h1 id="greeting">Hola 👋</h1><p>¿Qué quieres analizar hoy?</p></div></div>
+  <div class="card"><input id="home-search" placeholder="Buscar un alimento rápido…"><div class="results" id="home-results" style="margin-top:8px"></div></div>
+  <div class="card no-print">
+    <h2>Accesos rápidos</h2>
+    <div class="quick-actions">
+      <div class="qa" data-go="analizar"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6h4l-9 12 2-9H7z"/></svg><span>Analizar receta</span></div>
+      <div class="qa" data-go="escaner"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3"/></svg><span>Escáner</span></div>
+      <div class="qa" data-go="recetario"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/></svg><span>Recetario</span></div>
+      <div class="qa" data-go="comparar"><svg viewBox="0 0 24 24"><path d="M7 3v18M17 3v18"/></svg><span>Comparar</span></div>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>Recetas recientes</h2><div id="home-recent"></div></div>
+    <div class="card"><h2>Favoritos</h2><div id="home-favs"></div></div>
+  </div>
+  <div class="card"><h2>¿Sabías que…?</h2><p class="sub" id="home-tip" style="font-size:13.5px;color:var(--text)"></p></div>
+</section>
+
+<section class="view" id="view-analizar">
+  <div class="topbar"><div><h1>Analizar receta</h1><p>Combina ingredientes y calcula su composición nutricional de referencia</p></div></div>
+  <div class="grid2">
+    <div>
+      <div class="card">
+        <h2>Añadir ingrediente</h2>
+        <div class="seg no-print" style="margin-bottom:12px">
+          <button id="tabBuscarBtn" class="on">Buscar</button><button id="tabManualBtn">Manual</button>
+        </div>
+        <div id="tab-buscar">
+          <input id="search" placeholder="Ej: pechuga de pollo, arroz, manzana…" autocomplete="off">
+          <div class="results" id="results" style="margin-top:8px;max-height:220px;overflow-y:auto"></div>
+        </div>
+        <div id="tab-manual" style="display:none">
+          <div class="row g2"><div><label>Nombre</label><input id="m-name"></div><div><label>Kcal /100g</label><input id="m-kcal" type="number" min="0"></div></div>
+          <div class="row g3"><div><label>Proteína g</label><input id="m-p" type="number" min="0"></div><div><label>Carbohidr. g</label><input id="m-c" type="number" min="0"></div><div><label>Grasas g</label><input id="m-f" type="number" min="0"></div></div>
+          <button class="btn-primary" id="addManual" style="width:100%">Añadir a la receta</button>
+        </div>
+      </div>
+      <div class="card"><h2>Ingredientes</h2><div id="ingredients"></div></div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Resumen nutricional</h2>
+        <div class="donut-wrap"><div class="donut" id="donut"><div class="donut-center"><b id="kcalCenter">0</b><span>kcal</span></div></div>
+          <div class="legend"><div><span class="dot" style="background:var(--protein)"></span>Proteínas<b id="legP">0 g</b></div><div><span class="dot" style="background:var(--carbs)"></span>Hidratos<b id="legC">0 g</b></div><div><span class="dot" style="background:var(--fat)"></span>Grasas<b id="legF">0 g</b></div></div>
+        </div>
+        <div class="totals"><div class="chip"><b id="totGramos">0 g</b><span>Peso total</span></div><div class="chip"><b id="totKcal100">0</b><span>Kcal/100g</span></div><div class="chip"><b id="totIng">0</b><span>Ingredientes</span></div></div>
+        <div id="incompleteWarn"></div>
+        <div class="save-row">
+          <input id="recipeName" placeholder="Nombre de la receta">
+          <button class="btn-primary" id="saveRecipe">Guardar</button>
+        </div>
+        <button class="btn-ghost" id="printBtn" style="width:100%;margin-top:10px">Generar ficha para imprimir / PDF</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-alimentos">
+  <div class="topbar"><div><h1>Explorador de alimentos</h1><p id="food-count" class="sub"></p></div></div>
+  <div class="card">
+    <input id="af-search" placeholder="Buscar alimento o marca…">
+    <div id="af-cats" style="margin-top:12px"></div>
+  </div>
+  <div id="af-list" class="grid-cards"></div>
+</section>
+
+<section class="view" id="view-escaner">
+  <div class="topbar"><div><h1>Escáner</h1><p>Consulta productos por código de barras o identifica alimentos por foto</p></div></div>
+  <div class="seg no-print" style="margin-bottom:14px"><button id="scTabCode" class="on">Código de barras</button><button id="scTabPhoto">Foto (IA)</button></div>
+  <div id="sc-code" class="card">
+    <h2>Código de barras</h2>
+    <div class="note warn">No es posible conectar en este entorno con bases de datos externas de productos (p. ej. Open Food Facts) porque las páginas publicadas no pueden hacer peticiones de red a dominios externos. Para una integración real, un desarrollador debería alojar esta app fuera de Claude y llamar a <code>https://world.openfoodfacts.org/api/v2/product/[código].json</code> desde su propio servidor.</div>
+    <div class="row g2" style="margin-top:12px"><div><label>Código de barras</label><input id="barcode" placeholder="Ej: 8410000012345"></div><div style="align-self:end"><button class="btn-primary" id="barcodeBtn" style="width:100%">Buscar (no disponible aquí)</button></div></div>
+  </div>
+  <div id="sc-photo" class="card" style="display:none">
+    <h2>Reconocimiento por foto</h2>
+    <p class="sub">Sube o haz una foto; Claude sugerirá qué alimentos aparecen. Son sugerencias, no una medición exacta: revisa y corrige antes de usarlas.</p>
+    <div class="cam-box" id="camBox"><svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:var(--muted);fill:none;stroke-width:1.5"><rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3"/></svg><span class="sub">Ninguna foto cargada</span></div>
+    <div class="row g2" style="margin-top:10px"><button class="btn-ghost" id="camBtn">Usar cámara</button><input type="file" id="fileInput" accept="image/*" style="display:none"><button class="btn-ghost" id="fileBtn">Subir foto</button></div>
+    <button class="btn-primary" id="analyzeBtn" style="width:100%;margin-top:10px" disabled>Identificar alimentos</button>
+    <div id="photoResult" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<section class="view" id="view-recetario">
+  <div class="topbar"><div><h1>Recetario</h1><p id="rec-count" class="sub"></p></div><div class="seg no-print"><button id="recGrid" class="on">⊞</button><button id="recList">☰</button></div></div>
+  <div id="recetario-list"></div>
+</section>
+
+<section class="view" id="view-comparar">
+  <div class="topbar"><div><h1>Comparador de alimentos</h1><p>Selecciona hasta 3 alimentos para comparar su composición de referencia</p></div></div>
+  <div class="card"><input id="cmp-search" placeholder="Buscar alimento para añadir a la comparación…"><div class="results" id="cmp-results" style="margin-top:8px"></div></div>
+  <div id="cmp-chips" style="margin-bottom:14px"></div>
+  <div id="cmp-table"></div>
+</section>
+
+<section class="view" id="view-aprender">
+  <div class="topbar"><div><h1>Información nutricional</h1><p>Conceptos básicos para entender lo que comes</p></div></div>
+  <div id="edu-list"></div>
+</section>
+
+<section class="view" id="view-ajustes">
+  <div class="topbar"><div><h1>Ajustes</h1></div></div>
+  <div class="card"><h2>Apariencia</h2><label>Tema</label><div class="seg" id="themeSeg"><button data-t="light">Claro</button><button data-t="dark">Oscuro</button><button data-t="auto" class="on">Auto</button></div></div>
+  <div class="card"><h2>Formato</h2><label>Número de decimales</label><div class="seg" id="decSeg"><button data-d="0">0</button><button data-d="1" class="on">1</button><button data-d="2">2</button></div></div>
+  <div class="card"><h2>Datos</h2>
+    <p class="sub">Tus recetas, favoritos y ajustes se guardan solo en este navegador (localStorage), sin enviarse a ningún servidor.</p>
+    <div class="row g2" style="margin-top:10px"><button class="btn-ghost" id="exportBackup">Exportar copia de seguridad (JSON)</button><button class="btn-ghost" id="importBackupBtn">Importar copia de seguridad</button></div>
+    <input type="file" id="importBackup" accept="application/json" style="display:none">
+    <button class="btn-danger" id="clearData" style="margin-top:10px">Eliminar todos los datos guardados</button>
+  </div>
+  <div class="card"><h2>Limitaciones técnicas de este entorno</h2>
+    <p class="sub" style="line-height:1.6">Esta aplicación es una página web autocontenida publicada como artefacto de Claude. En este entorno concreto no es posible: realizar peticiones de red a APIs externas (Open Food Facts, USDA, BEDCA) salvo la ayuda de Claude a través de su propia capacidad de análisis; instalarla como PWA con Service Worker e iconos propios; ni usar un stack con React, TypeScript o un backend propio. Todo lo demás descrito en el encargo se ha implementado de forma nativa con HTML, CSS y JavaScript.</p>
+  </div>
+</section>
+
+</main>
+</div>
+
+<nav id="bottomnav" class="no-print">
+  <div class="bn-item" data-view="inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div>
+  <div class="bn-item" data-view="analizar"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6h4l-9 12 2-9H7z"/></svg></div>
+  <div class="bn-item" data-view="alimentos"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>
+  <div class="bn-item" data-view="escaner"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3"/></svg></div>
+  <div class="bn-item" data-view="recetario"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/></svg></div>
+  <div class="bn-item" data-view="comparar"><svg viewBox="0 0 24 24"><path d="M7 3v18M17 3v18"/></svg></div>
+  <div class="bn-item" data-view="aprender"><svg viewBox="0 0 24 24"><path d="M12 20V10M12 10l9-5-9-5-9 5 9 5Z"/></svg></div>
+  <div class="bn-item" data-view="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/></svg></div>
+</nav>
+
+<div class="modal-bg" id="foodModalBg"><div class="modal" id="foodModal"></div></div>
+<div class="toast" id="toast"></div>
+<div class="ficha" id="ficha">
+  <h1>Ficha nutricional — <span id="f-name">Receta</span></h1>
+  <p>Peso total: <b id="f-gramos"></b> · Calorías totales: <b id="f-kcal"></b> kcal</p>
+  <table style="width:100%;border-collapse:collapse;margin-top:10px" id="f-table"></table>
+  <h3>Por 100 g</h3><p id="f-100"></p>
+  <p style="color:#777;font-size:12px;margin-top:20px">Valores de referencia aproximados compilados para esta aplicación; no proceden de una consulta en tiempo real a bases de datos oficiales.</p>
+</div>
+
+<style>
+@media (max-width:860px){
+  #sidebar{display:none}
+  #bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);
+    padding:8px 4px calc(8px + env(safe-area-inset-bottom,0px));z-index:15;justify-content:space-around}
+  #views{padding-bottom:78px}
+  .bn-item{display:flex;align-items:center;justify-content:center;padding:8px;border-radius:12px;color:var(--muted)}
+  .bn-item svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2}
+  .bn-item.active{color:var(--green);background:var(--green-l)}
+}
+</style>
+
+<script>
+const FOODS = [
+{n:"Pechuga de pollo",cat:"Carnes y huevos",k:165,p:31,c:0,f:3.6,fi:0,su:0,sat:1,na:0.08,st:"crudo",u:150},
+{n:"Pechuga de pollo a la plancha",cat:"Carnes y huevos",k:195,p:33,c:0,f:6,fi:0,su:0,sat:1.7,na:0.4,st:"cocido",u:150},
+{n:"Huevo",cat:"Carnes y huevos",k:155,p:13,c:1.1,f:11,fi:0,su:1.1,sat:3.3,na:0.14,st:"crudo",u:55},
+{n:"Jamón serrano",cat:"Carnes y huevos",k:241,p:31,c:0,f:13,fi:0,su:0,sat:4.5,na:2.6,st:"cocido",u:30},
+{n:"Jamón cocido",cat:"Carnes y huevos",k:107,p:17,c:1.5,f:3.5,fi:0,su:0.8,sat:1.2,na:1.3,st:"cocido",u:30},
+{n:"Carne picada de ternera",cat:"Carnes y huevos",k:250,p:26,c:0,f:17,fi:0,su:0,sat:7,na:0.09,st:"crudo",u:120},
+{n:"Lomo de cerdo",cat:"Carnes y huevos",k:143,p:21,c:0,f:6,fi:0,su:0,sat:2.1,na:0.07,st:"crudo",u:120},
+{n:"Chorizo",cat:"Carnes y huevos",k:455,p:24,c:1.5,f:38,fi:0,su:0,sat:14,na:2.3,st:"cocido",u:25},
+{n:"Atún al natural (lata)",cat:"Pescados y mariscos",k:116,p:26,c:0,f:1,fi:0,su:0,sat:0.3,na:0.4,st:"cocido",u:80},
+{n:"Salmón",cat:"Pescados y mariscos",k:208,p:20,c:0,f:13,fi:0,su:0,sat:3.1,na:0.08,st:"crudo",u:150},
+{n:"Merluza",cat:"Pescados y mariscos",k:86,p:17,c:0,f:1.3,fi:0,su:0,sat:0.3,na:0.1,st:"crudo",u:150},
+{n:"Gambas",cat:"Pescados y mariscos",k:99,p:24,c:0.2,f:0.3,fi:0,su:0,sat:null,na:0.3,st:"cocido",u:80},
+{n:"Mejillones",cat:"Pescados y mariscos",k:86,p:12,c:3.7,f:2.2,fi:0,su:0,sat:null,na:0.3,st:"cocido",u:100},
+{n:"Calamares",cat:"Pescados y mariscos",k:92,p:15.6,c:3.1,f:1.4,fi:0,su:0,sat:null,na:0.2,st:"crudo",u:100},
+{n:"Leche entera",cat:"Lácteos",k:61,p:3.2,c:4.8,f:3.3,fi:0,su:4.8,sat:2,na:0.04,st:"crudo",u:200},
+{n:"Leche desnatada",cat:"Lácteos",k:35,p:3.4,c:5,f:0.1,fi:0,su:5,sat:0.1,na:0.05,st:"crudo",u:200},
+{n:"Yogur natural",cat:"Lácteos",k:61,p:3.5,c:4.7,f:3.3,fi:0,su:4.7,sat:2.1,na:0.05,st:"crudo",u:125},
+{n:"Yogur griego",cat:"Lácteos",k:97,p:9,c:3.6,f:5,fi:0,su:3.6,sat:3.2,na:0.06,st:"crudo",u:125},
+{n:"Queso fresco",cat:"Lácteos",k:98,p:11,c:3.4,f:4.3,fi:0,su:3.4,sat:2.7,na:0.4,st:"crudo",u:30},
+{n:"Queso curado",cat:"Lácteos",k:392,p:26,c:1.3,f:32,fi:0,su:0.5,sat:20,na:1.7,st:"crudo",u:30},
+{n:"Arroz blanco crudo",cat:"Cereales y legumbres",k:365,p:7.1,c:80,f:0.7,fi:1.3,su:0.1,sat:0.2,na:0.005,st:"crudo",u:80},
+{n:"Arroz blanco cocido",cat:"Cereales y legumbres",k:130,p:2.7,c:28,f:0.3,fi:0.4,su:0.1,sat:0.1,na:0.001,st:"cocido",u:180},
+{n:"Pasta cocida",cat:"Cereales y legumbres",k:131,p:5,c:25,f:1.1,fi:1.8,su:0.6,sat:0.2,na:0.003,st:"cocido",u:200},
+{n:"Pan blanco",cat:"Cereales y legumbres",k:265,p:9,c:49,f:3.2,fi:2.7,su:5,sat:0.6,na:1.2,st:"cocido",u:30},
+{n:"Pan integral",cat:"Cereales y legumbres",k:247,p:13,c:41,f:3.4,fi:7,su:3.6,sat:0.7,na:1.1,st:"cocido",u:30},
+{n:"Avena (copos)",cat:"Cereales y legumbres",k:389,p:16.9,c:66,f:6.9,fi:10.1,su:0.99,sat:1.2,na:0.002,st:"crudo",u:40},
+{n:"Quinoa cocida",cat:"Cereales y legumbres",k:120,p:4.4,c:21,f:1.9,fi:2.8,su:0.9,sat:0.2,na:0.007,st:"cocido",u:185},
+{n:"Lentejas cocidas",cat:"Cereales y legumbres",k:116,p:9,c:20,f:0.4,fi:7.9,su:1.8,sat:0.1,na:0.002,st:"cocido",u:200},
+{n:"Garbanzos cocidos",cat:"Cereales y legumbres",k:164,p:8.9,c:27,f:2.6,fi:7.6,su:4.8,sat:0.3,na:0.007,st:"cocido",u:200},
+{n:"Tofu",cat:"Cereales y legumbres",k:76,p:8,c:1.9,f:4.8,fi:0.3,su:0.6,sat:0.7,na:0.01,st:"crudo",u:100},
+{n:"Manzana",cat:"Frutas",k:52,p:0.3,c:14,f:0.2,fi:2.4,su:10.4,sat:0,na:0,st:"crudo",u:150},
+{n:"Plátano",cat:"Frutas",k:89,p:1.1,c:23,f:0.3,fi:2.6,su:12.2,sat:0.1,na:0,st:"crudo",u:120},
+{n:"Naranja",cat:"Frutas",k:47,p:0.9,c:12,f:0.1,fi:2.4,su:9.4,sat:0,na:0,st:"crudo",u:150},
+{n:"Fresas",cat:"Frutas",k:32,p:0.7,c:7.7,f:0.3,fi:2,su:4.9,sat:0,na:0.001,st:"crudo",u:12},
+{n:"Sandía",cat:"Frutas",k:30,p:0.6,c:7.6,f:0.2,fi:0.4,su:6.2,sat:0,na:0.001,st:"crudo",u:280},
+{n:"Uvas",cat:"Frutas",k:69,p:0.7,c:18,f:0.2,fi:0.9,su:16,sat:0,na:0.002,st:"crudo",u:5},
+{n:"Aguacate",cat:"Frutas",k:160,p:2,c:9,f:15,fi:6.7,su:0.7,sat:2.1,na:0.007,st:"crudo",u:150},
+{n:"Tomate",cat:"Verduras y hortalizas",k:18,p:0.9,c:3.9,f:0.2,fi:1.2,su:2.6,sat:0,na:0.005,st:"crudo",u:120},
+{n:"Pimiento rojo",cat:"Verduras y hortalizas",k:31,p:1,c:6,f:0.3,fi:2.1,su:4.2,sat:0,na:0.004,st:"crudo",u:120},
+{n:"Espinacas",cat:"Verduras y hortalizas",k:23,p:2.9,c:3.6,f:0.4,fi:2.2,su:0.4,sat:0.1,na:0.08,st:"crudo",u:30},
+{n:"Brócoli cocido",cat:"Verduras y hortalizas",k:35,p:2.4,c:7,f:0.4,fi:3.3,su:1.7,sat:0.1,na:0.03,st:"cocido",u:150},
+{n:"Calabacín",cat:"Verduras y hortalizas",k:17,p:1.2,c:3.1,f:0.3,fi:1,su:2.5,sat:0.1,na:0.008,st:"crudo",u:200},
+{n:"Cebolla",cat:"Verduras y hortalizas",k:40,p:1.1,c:9.3,f:0.1,fi:1.7,su:4.2,sat:0,na:0.004,st:"crudo",u:100},
+{n:"Patata cocida",cat:"Verduras y hortalizas",k:87,p:1.9,c:20,f:0.1,fi:1.8,su:0.9,sat:0,na:0.007,st:"cocido",u:170},
+{n:"Zanahoria",cat:"Verduras y hortalizas",k:41,p:0.9,c:10,f:0.2,fi:2.8,su:4.7,sat:0,na:0.07,st:"crudo",u:70},
+{n:"Judías verdes cocidas",cat:"Verduras y hortalizas",k:35,p:1.8,c:7,f:0.2,fi:3.2,su:3.3,sat:0,na:0.003,st:"cocido",u:100},
+{n:"Aceite de oliva",cat:"Grasas y frutos secos",k:884,p:0,c:0,f:100,fi:0,su:0,sat:14,na:0,st:"crudo",u:14},
+{n:"Almendras",cat:"Grasas y frutos secos",k:579,p:21,c:22,f:50,fi:12.5,su:4.4,sat:3.8,na:0.001,st:"crudo",u:10},
+{n:"Nueces",cat:"Grasas y frutos secos",k:654,p:15,c:14,f:65,fi:6.7,su:2.6,sat:6.1,na:0.002,st:"crudo",u:10},
+{n:"Cacahuetes",cat:"Grasas y frutos secos",k:567,p:25.8,c:16,f:49,fi:8.5,su:4,sat:6.3,na:0.005,st:"crudo",u:10},
+{n:"Aceitunas",cat:"Grasas y frutos secos",k:115,p:0.8,c:6,f:11,fi:3.3,su:0.5,sat:1.4,na:1.6,st:"cocido",u:5},
+{n:"Leche de almendra",cat:"Bebidas",k:17,p:0.6,c:1.1,f:1.2,fi:0.3,su:0.5,sat:0.1,na:0.03,st:"crudo",u:200},
+{n:"Agua",cat:"Bebidas",k:0,p:0,c:0,f:0,fi:0,su:0,sat:0,na:0,st:"crudo",u:200},
+{n:"Café solo",cat:"Bebidas",k:2,p:0.3,c:0,f:0,fi:0,su:0,sat:0,na:0.002,st:"cocido",u:50},
+{n:"Refresco de cola",cat:"Bebidas",k:42,p:0,c:10.6,f:0,fi:0,su:10.6,sat:0,na:0.01,st:"crudo",u:330},
+{n:"Cerveza",cat:"Bebidas",k:43,p:0.5,c:3.6,f:0,fi:0,su:0,sat:0,na:0.001,st:"crudo",u:330},
+{n:"Vino tinto",cat:"Bebidas",k:85,p:0.1,c:2.6,f:0,fi:0,su:0.6,sat:0,na:0.004,st:"crudo",u:150},
+{n:"Miel",cat:"Otros",k:304,p:0.3,c:82,f:0,fi:0.2,su:82,sat:0,na:0.004,st:"crudo",u:7},
+{n:"Azúcar blanco",cat:"Otros",k:387,p:0,c:100,f:0,fi:0,su:100,sat:0,na:0,st:"crudo",u:4},
+{n:"Chocolate negro 85%",cat:"Otros",k:598,p:7.8,c:23,f:48,fi:11,su:14,sat:28,na:0.02,st:"crudo",u:10},
+{n:"Pavo (pechuga)",cat:"Carnes y huevos",k:135,p:29,c:0,f:1.5,fi:0,su:0,sat:0.4,na:0.1,st:"crudo",u:150},
+{n:"Conejo",cat:"Carnes y huevos",k:173,p:29,c:0,f:6.9,fi:0,su:0,sat:2,na:0.08,st:"crudo",u:120},
+{n:"Cordero (pierna)",cat:"Carnes y huevos",k:258,p:25,c:0,f:17,fi:0,su:0,sat:7.3,na:0.08,st:"crudo",u:120},
+{n:"Jamón ibérico",cat:"Carnes y huevos",k:335,p:34,c:0,f:22,fi:0,su:0,sat:null,na:null,st:"cocido",u:30},
+{n:"Salchichas tipo frankfurt",cat:"Carnes y huevos",k:280,p:11,c:3,f:25,fi:0,su:1,sat:9,na:1.8,st:"cocido",u:50},
+{n:"Bacon/panceta",cat:"Carnes y huevos",k:541,p:37,c:1.4,f:42,fi:0,su:0,sat:14,na:1.8,st:"cocido",u:15},
+{n:"Hígado de ternera",cat:"Carnes y huevos",k:135,p:20,c:3.9,f:3.6,fi:0,su:0,sat:1.3,na:0.07,st:"crudo",u:100},
+{n:"Clara de huevo",cat:"Carnes y huevos",k:52,p:11,c:0.7,f:0.2,fi:0,su:0.7,sat:0,na:0.17,st:"crudo",u:33},
+{n:"Bacalao",cat:"Pescados y mariscos",k:82,p:18,c:0,f:0.7,fi:0,su:0,sat:0.1,na:0.2,st:"crudo",u:150},
+{n:"Lubina",cat:"Pescados y mariscos",k:97,p:18,c:0,f:2.5,fi:0,su:0,sat:0.6,na:0.08,st:"crudo",u:150},
+{n:"Dorada",cat:"Pescados y mariscos",k:96,p:19,c:0,f:2,fi:0,su:0,sat:null,na:null,st:"crudo",u:150},
+{n:"Sardinas",cat:"Pescados y mariscos",k:208,p:25,c:0,f:11.5,fi:0,su:0,sat:1.5,na:0.5,st:"crudo",u:100},
+{n:"Boquerones",cat:"Pescados y mariscos",k:131,p:20,c:0,f:4.8,fi:0,su:0,sat:null,na:null,st:"crudo",u:80},
+{n:"Pulpo",cat:"Pescados y mariscos",k:82,p:14.9,c:2.2,f:1,fi:0,su:0,sat:null,na:0.3,st:"cocido",u:150},
+{n:"Caballa",cat:"Pescados y mariscos",k:205,p:19,c:0,f:14,fi:0,su:0,sat:3.3,na:0.1,st:"crudo",u:120},
+{n:"Trucha",cat:"Pescados y mariscos",k:119,p:20,c:0,f:3.5,fi:0,su:0,sat:0.7,na:0.06,st:"crudo",u:150},
+{n:"Surimi",cat:"Pescados y mariscos",k:95,p:9,c:11,f:0.9,fi:0,su:2,sat:null,na:1.2,st:"cocido",u:50},
+{n:"Nata para cocinar",cat:"Lácteos",k:292,p:2.3,c:3.4,f:30,fi:0,su:3.4,sat:19,na:0.06,st:"crudo",u:200},
+{n:"Mantequilla",cat:"Lácteos",k:717,p:0.9,c:0.1,f:81,fi:0,su:0.1,sat:51,na:0.6,st:"crudo",u:10},
+{n:"Queso mozzarella",cat:"Lácteos",k:280,p:28,c:3.1,f:17,fi:0,su:1,sat:11,na:0.6,st:"crudo",u:125},
+{n:"Queso parmesano",cat:"Lácteos",k:402,p:35.8,c:4.1,f:28.4,fi:0,su:0.9,sat:18,na:1.6,st:"crudo",u:10},
+{n:"Queso de cabra",cat:"Lácteos",k:364,p:21.6,c:0.1,f:30,fi:0,su:0.1,sat:21,na:1.1,st:"crudo",u:30},
+{n:"Requesón",cat:"Lácteos",k:98,p:11,c:3.4,f:4.3,fi:0,su:3.4,sat:2.7,na:0.3,st:"crudo",u:100},
+{n:"Yogur de soja",cat:"Lácteos",k:49,p:3.3,c:3.9,f:2.2,fi:0.6,su:2.6,sat:0.3,na:0.04,st:"crudo",u:125},
+{n:"Cuscús cocido",cat:"Cereales y legumbres",k:112,p:3.8,c:23,f:0.2,fi:1.4,su:0.1,sat:0,na:0.007,st:"cocido",u:150},
+{n:"Maíz dulce (cocido)",cat:"Cereales y legumbres",k:96,p:3.4,c:21,f:1.5,fi:2.4,su:3.2,sat:0.2,na:0.01,st:"cocido",u:150},
+{n:"Pan de molde",cat:"Cereales y legumbres",k:264,p:8.4,c:48,f:4,fi:2.4,su:5,sat:0.9,na:1.1,st:"cocido",u:25},
+{n:"Tortitas de maíz",cat:"Cereales y legumbres",k:384,p:8.3,c:81,f:3.6,fi:4.2,su:0.5,sat:0.5,na:0.6,st:"crudo",u:9},
+{n:"Harina de trigo",cat:"Cereales y legumbres",k:364,p:10,c:76,f:1,fi:2.7,su:0.3,sat:0.2,na:0.002,st:"crudo",u:120},
+{n:"Judías blancas cocidas",cat:"Cereales y legumbres",k:139,p:9.7,c:25,f:0.5,fi:6.3,su:0.3,sat:0.1,na:0.004,st:"cocido",u:200},
+{n:"Habas cocidas",cat:"Cereales y legumbres",k:88,p:7.6,c:17.6,f:0.4,fi:5.4,su:1.8,sat:0.1,na:0.03,st:"cocido",u:150},
+{n:"Edamame",cat:"Cereales y legumbres",k:122,p:11,c:9,f:5.2,fi:5.2,su:2.2,sat:0.6,na:0.01,st:"cocido",u:100},
+{n:"Seitán",cat:"Cereales y legumbres",k:370,p:75,c:14,f:1.9,fi:0.6,su:0,sat:0.3,na:1,st:"cocido",u:100},
+{n:"Pera",cat:"Frutas",k:57,p:0.4,c:15,f:0.1,fi:3.1,su:9.8,sat:0,na:0.001,st:"crudo",u:170},
+{n:"Melocotón",cat:"Frutas",k:39,p:0.9,c:9.5,f:0.3,fi:1.5,su:8.4,sat:0,na:0,st:"crudo",u:150},
+{n:"Piña",cat:"Frutas",k:50,p:0.5,c:13,f:0.1,fi:1.4,su:9.9,sat:0,na:0.001,st:"crudo",u:100},
+{n:"Mango",cat:"Frutas",k:60,p:0.8,c:15,f:0.4,fi:1.6,su:13.7,sat:0.1,na:0.001,st:"crudo",u:200},
+{n:"Kiwi",cat:"Frutas",k:61,p:1.1,c:15,f:0.5,fi:3,su:9,sat:0,na:0.003,st:"crudo",u:75},
+{n:"Papaya",cat:"Frutas",k:43,p:0.5,c:11,f:0.3,fi:1.7,su:7.8,sat:0.1,na:0.008,st:"crudo",u:150},
+{n:"Cerezas",cat:"Frutas",k:63,p:1.1,c:16,f:0.2,fi:2.1,su:12.8,sat:0,na:0,st:"crudo",u:8},
+{n:"Granada",cat:"Frutas",k:83,p:1.7,c:19,f:1.2,fi:4,su:13.7,sat:0,na:0.003,st:"crudo",u:200},
+{n:"Higos",cat:"Frutas",k:74,p:0.8,c:19,f:0.3,fi:2.9,su:16.3,sat:0,na:0.001,st:"crudo",u:50},
+{n:"Dátiles",cat:"Frutas",k:282,p:2.5,c:75,f:0.4,fi:8,su:63,sat:0,na:0.001,st:"crudo",u:8},
+{n:"Pomelo",cat:"Frutas",k:42,p:0.8,c:11,f:0.1,fi:1.6,su:7,sat:0,na:0,st:"crudo",u:200},
+{n:"Lechuga",cat:"Verduras y hortalizas",k:15,p:1.4,c:2.9,f:0.2,fi:1.3,su:0.8,sat:0,na:0.01,st:"crudo",u:40},
+{n:"Pepino",cat:"Verduras y hortalizas",k:15,p:0.7,c:3.6,f:0.1,fi:0.5,su:1.7,sat:0,na:0.002,st:"crudo",u:150},
+{n:"Berenjena",cat:"Verduras y hortalizas",k:25,p:1,c:5.9,f:0.2,fi:3,su:3.2,sat:0,na:0.002,st:"crudo",u:200},
+{n:"Champiñones",cat:"Verduras y hortalizas",k:22,p:3.1,c:3.3,f:0.3,fi:1,su:2,sat:0.1,na:0.005,st:"crudo",u:70},
+{n:"Col/repollo",cat:"Verduras y hortalizas",k:25,p:1.3,c:5.8,f:0.1,fi:2.5,su:3.2,sat:0,na:0.018,st:"crudo",u:100},
+{n:"Coliflor cocida",cat:"Verduras y hortalizas",k:23,p:1.8,c:4.1,f:0.3,fi:2.3,su:1.9,sat:0,na:0.01,st:"cocido",u:150},
+{n:"Puerro",cat:"Verduras y hortalizas",k:61,p:1.5,c:14,f:0.3,fi:1.8,su:3.9,sat:0,na:0.02,st:"crudo",u:100},
+{n:"Ajo",cat:"Verduras y hortalizas",k:149,p:6.4,c:33,f:0.5,fi:2.1,su:1,sat:0.1,na:0.017,st:"crudo",u:3},
+{n:"Remolacha cocida",cat:"Verduras y hortalizas",k:44,p:1.7,c:10,f:0.2,fi:2,su:7,sat:0,na:0.08,st:"cocido",u:70},
+{n:"Boniato cocido",cat:"Verduras y hortalizas",k:90,p:2,c:21,f:0.2,fi:3.3,su:6.5,sat:0,na:0.03,st:"cocido",u:130},
+{n:"Rábano",cat:"Verduras y hortalizas",k:16,p:0.7,c:3.4,f:0.1,fi:1.6,su:1.9,sat:0,na:0.03,st:"crudo",u:10},
+{n:"Apio",cat:"Verduras y hortalizas",k:16,p:0.7,c:3,f:0.2,fi:1.6,su:1.8,sat:0,na:0.08,st:"crudo",u:40},
+{n:"Semillas de chía",cat:"Grasas y frutos secos",k:486,p:16.5,c:42,f:30.7,fi:34.4,su:0,sat:3.3,na:0.016,st:"crudo",u:12},
+{n:"Semillas de lino",cat:"Grasas y frutos secos",k:534,p:18.3,c:29,f:42,fi:27.3,su:1.6,sat:3.7,na:0.03,st:"crudo",u:10},
+{n:"Anacardos",cat:"Grasas y frutos secos",k:553,p:18,c:30,f:44,fi:3.3,su:5.9,sat:7.8,na:0.012,st:"crudo",u:10},
+{n:"Pistachos",cat:"Grasas y frutos secos",k:560,p:20,c:28,f:45,fi:10.3,su:7.7,sat:5.6,na:0.001,st:"crudo",u:3},
+{n:"Avellanas",cat:"Grasas y frutos secos",k:628,p:15,c:17,f:61,fi:9.7,su:4.3,sat:4.5,na:0,st:"crudo",u:10},
+{n:"Mantequilla de cacahuete",cat:"Grasas y frutos secos",k:588,p:25,c:20,f:50,fi:6,su:9,sat:10,na:0.5,st:"crudo",u:16},
+{n:"Aceite de girasol",cat:"Grasas y frutos secos",k:884,p:0,c:0,f:100,fi:0,su:0,sat:10.3,na:0,st:"crudo",u:14},
+{n:"Aceite de coco",cat:"Grasas y frutos secos",k:862,p:0,c:0,f:99,fi:0,su:0,sat:86.5,na:0,st:"crudo",u:14},
+{n:"Aguacate (variante guacamole)",cat:"Grasas y frutos secos",k:155,p:1.8,c:7.5,f:13.5,fi:5.3,su:0.5,sat:2,na:0.3,st:"crudo",u:40},
+{n:"Zumo de naranja natural",cat:"Bebidas",k:45,p:0.7,c:10.4,f:0.2,fi:0.2,su:8.4,sat:0,na:0.001,st:"crudo",u:200},
+{n:"Bebida de avena",cat:"Bebidas",k:46,p:0.3,c:6.7,f:1.5,fi:0.8,su:4.1,sat:0.2,na:0.1,st:"crudo",u:200},
+{n:"Bebida isotónica",cat:"Bebidas",k:24,p:0,c:6,f:0,fi:0,su:6,sat:0,na:0.05,st:"crudo",u:330},
+{n:"Té (infusión sola)",cat:"Bebidas",k:1,p:0,c:0.3,f:0,fi:0,su:0,sat:0,na:0.003,st:"cocido",u:200},
+{n:"Cacao en polvo desgrasado",cat:"Otros",k:228,p:20,c:58,f:11,fi:33,su:1.8,sat:6.6,na:0.02,st:"crudo",u:10},
+{n:"Mermelada",cat:"Otros",k:250,p:0.3,c:62,f:0,fi:0.8,su:60,sat:0,na:0.02,st:"crudo",u:20},
+{n:"Kétchup",cat:"Otros",k:101,p:1.2,c:24,f:0.2,fi:0.9,su:21,sat:0,na:2.1,st:"crudo",u:15},
+{n:"Mayonesa",cat:"Otros",k:680,p:1.1,c:2.6,f:75,fi:0,su:1.2,sat:6.5,na:0.6,st:"crudo",u:15},
+{n:"Patatas fritas (bolsa)",cat:"Otros",k:536,p:6.6,c:50,f:35,fi:4.4,su:0.5,sat:15,na:1.3,st:"cocido",u:30},
+{n:"Palomitas de maíz naturales",cat:"Otros",k:387,p:12.9,c:62,f:4.5,fi:14.5,su:0.9,sat:0.6,na:0.01,st:"cocido",u:20},
+{n:"Pizza margarita",cat:"Otros",k:266,p:11,c:33,f:10,fi:2.3,su:3.6,sat:4.5,na:1.3,st:"cocido",u:150},
+{n:"Hamburguesa con queso (comercial)",cat:"Otros",k:295,p:17,c:25,f:14,fi:1.3,su:5.6,sat:6,na:1.1,st:"cocido",u:180},
+{n:"Croquetas",cat:"Otros",k:280,p:6,c:22,f:18,fi:1,su:2,sat:5,na:0.9,st:"cocido",u:40},
+{n:"Tortilla de patatas",cat:"Otros",k:191,p:6.9,c:11,f:13.6,fi:1,su:0.5,sat:3,na:0.4,st:"cocido",u:150},
+{n:"Paella (arroz mixto)",cat:"Otros",k:158,p:8.5,c:19,f:5.5,fi:0.9,su:0.5,sat:1.2,na:0.6,st:"cocido",u:300},
+{n:"Gazpacho",cat:"Otros",k:35,p:0.9,c:3.6,f:1.9,fi:0.8,su:3,sat:0.3,na:0.4,st:"crudo",u:250},
+{n:"Pato",cat:"Carnes y huevos",k:337,p:19,c:0,f:28.4,fi:0,su:0,sat:9.7,na:0.08,st:"crudo",u:150},
+{n:"Codorniz",cat:"Carnes y huevos",k:134,p:21,c:0,f:4.5,fi:0,su:0,sat:null,na:null,st:"crudo",u:100},
+{n:"Morcilla",cat:"Carnes y huevos",k:379,p:14,c:17,f:29,fi:0,su:1,sat:11,na:1.9,st:"cocido",u:40},
+{n:"Mortadela",cat:"Carnes y huevos",k:288,p:15,c:3,f:24,fi:0,su:1.5,sat:9,na:1.8,st:"cocido",u:25},
+{n:"Salchichón",cat:"Carnes y huevos",k:401,p:24,c:0.8,f:33,fi:0,su:0,sat:12,na:2.9,st:"cocido",u:25},
+{n:"Lomo embuchado",cat:"Carnes y huevos",k:233,p:35,c:0.5,f:10,fi:0,su:0,sat:3.5,na:2.8,st:"cocido",u:25},
+{n:"Huevo de codorniz",cat:"Carnes y huevos",k:158,p:13,c:0.4,f:11,fi:0,su:0.4,sat:3.6,na:0.14,st:"crudo",u:9},
+{n:"Callos",cat:"Carnes y huevos",k:98,p:16,c:0,f:3.7,fi:0,su:0,sat:null,na:null,st:"cocido",u:150},
+{n:"Rodaballo",cat:"Pescados y mariscos",k:81,p:16,c:0,f:1.9,fi:0,su:0,sat:null,na:null,st:"crudo",u:150},
+{n:"Rape",cat:"Pescados y mariscos",k:76,p:15,c:0,f:1.5,fi:0,su:0,sat:null,na:null,st:"crudo",u:150},
+{n:"Lenguado",cat:"Pescados y mariscos",k:86,p:17.5,c:0,f:1.5,fi:0,su:0,sat:null,na:null,st:"crudo",u:150},
+{n:"Cigalas",cat:"Pescados y mariscos",k:91,p:19,c:0.5,f:1.1,fi:0,su:0,sat:null,na:null,st:"cocido",u:80},
+{n:"Langostinos",cat:"Pescados y mariscos",k:106,p:21,c:1,f:1.7,fi:0,su:0,sat:0.3,na:0.4,st:"cocido",u:80},
+{n:"Almejas",cat:"Pescados y mariscos",k:74,p:12.8,c:2.6,f:1,fi:0,su:0,sat:null,na:null,st:"cocido",u:100},
+{n:"Vieiras",cat:"Pescados y mariscos",k:88,p:17,c:2.4,f:0.8,fi:0,su:0,sat:null,na:null,st:"cocido",u:50},
+{n:"Caviar",cat:"Pescados y mariscos",k:264,p:25,c:4,f:18,fi:0,su:0,sat:4,na:2.2,st:"crudo",u:10},
+{n:"Anchoas en aceite",cat:"Pescados y mariscos",k:210,p:29,c:0,f:10,fi:0,su:0,sat:2,na:5,st:"cocido",u:5},
+{n:"Surubí/Panga",cat:"Pescados y mariscos",k:90,p:15,c:0,f:3,fi:0,su:0,sat:null,na:null,st:"crudo",u:150},
+{n:"Leche condensada",cat:"Lácteos",k:321,p:7.9,c:54,f:8.7,fi:0,su:54,sat:5.5,na:0.14,st:"crudo",u:20},
+{n:"Leche evaporada",cat:"Lácteos",k:134,p:6.8,c:10,f:7.6,fi:0,su:10,sat:4.6,na:0.1,st:"crudo",u:200},
+{n:"Nata montada",cat:"Lácteos",k:337,p:2.1,c:3,f:35,fi:0,su:3,sat:22,na:0.04,st:"crudo",u:30},
+{n:"Queso brie/camembert",cat:"Lácteos",k:334,p:20.8,c:0.5,f:27.7,fi:0,su:0.5,sat:17.4,na:1.2,st:"crudo",u:30},
+{n:"Queso de untar",cat:"Lácteos",k:253,p:5.9,c:4.1,f:24,fi:0,su:3.5,sat:15.8,na:0.5,st:"crudo",u:30},
+{n:"Queso emmental",cat:"Lácteos",k:380,p:28.5,c:0.4,f:29.7,fi:0,su:0.4,sat:19.3,na:0.7,st:"crudo",u:30},
+{n:"Kéfir",cat:"Lácteos",k:56,p:3.3,c:4.5,f:2.5,fi:0,su:4.5,sat:1.6,na:0.05,st:"crudo",u:200},
+{n:"Flan",cat:"Lácteos",k:120,p:3.5,c:19,f:3.2,fi:0,su:18,sat:1.7,na:0.1,st:"cocido",u:100},
+{n:"Natillas",cat:"Lácteos",k:120,p:3.3,c:17,f:4,fi:0,su:14,sat:2,na:0.09,st:"cocido",u:125},
+{n:"Cereales de desayuno (copos de maíz)",cat:"Cereales y legumbres",k:357,p:7,c:84,f:0.9,fi:3,su:8,sat:0.2,na:1,st:"crudo",u:30},
+{n:"Muesli",cat:"Cereales y legumbres",k:363,p:9.7,c:66,f:6,fi:7.4,su:19,sat:1,na:0.1,st:"crudo",u:50},
+{n:"Granola",cat:"Cereales y legumbres",k:471,p:10,c:64,f:19,fi:7,su:24,sat:4,na:0.2,st:"crudo",u:40},
+{n:"Galletas María",cat:"Cereales y legumbres",k:436,p:7.5,c:76,f:11,fi:2.6,su:21,sat:4.5,na:0.5,st:"cocido",u:7},
+{n:"Croissant",cat:"Cereales y legumbres",k:406,p:8.2,c:46,f:21,fi:2.6,su:9,sat:11,na:0.6,st:"cocido",u:60},
+{n:"Magdalenas",cat:"Cereales y legumbres",k:385,p:6,c:55,f:15,fi:1,su:28,sat:3,na:0.4,st:"cocido",u:35},
+{n:"Bizcocho casero",cat:"Cereales y legumbres",k:350,p:6,c:50,f:14,fi:0.8,su:28,sat:3.5,na:0.4,st:"cocido",u:60},
+{n:"Donut",cat:"Cereales y legumbres",k:452,p:5,c:51,f:25,fi:1.5,su:23,sat:11,na:0.4,st:"cocido",u:60},
+{n:"Tortita de arroz",cat:"Cereales y legumbres",k:387,p:7.5,c:81,f:2.8,fi:3.4,su:0.3,sat:0.5,na:0.01,st:"crudo",u:9},
+{n:"Fideos (pasta pequeña)",cat:"Cereales y legumbres",k:131,p:5,c:25,f:1.1,fi:1.5,su:0.5,sat:0.2,na:0.003,st:"cocido",u:70},
+{n:"Noodles (fideos de trigo cocidos)",cat:"Cereales y legumbres",k:138,p:4.5,c:25,f:2.2,fi:1.2,su:0.3,sat:0.4,na:0.3,st:"cocido",u:150},
+{n:"Fideos de arroz cocidos",cat:"Cereales y legumbres",k:109,p:1.8,c:25,f:0.2,fi:0.9,su:0.1,sat:0,na:0.003,st:"cocido",u:150},
+{n:"Trigo sarraceno cocido",cat:"Cereales y legumbres",k:92,p:3.4,c:20,f:0.6,fi:2.7,su:0.9,sat:0.1,na:0.001,st:"cocido",u:170},
+{n:"Centeno (pan de centeno)",cat:"Cereales y legumbres",k:259,p:8.5,c:48,f:1.7,fi:5.8,su:2.9,sat:0.3,na:1,st:"cocido",u:25},
+{n:"Soja texturizada",cat:"Cereales y legumbres",k:345,p:52,c:30,f:0.5,fi:13,su:7,sat:0.1,na:0.02,st:"crudo",u:30},
+{n:"Hummus",cat:"Cereales y legumbres",k:166,p:7.9,c:14.3,f:9.6,fi:6,su:0.3,sat:1.4,na:0.6,st:"cocido",u:30},
+{n:"Nectarina",cat:"Frutas",k:44,p:1.1,c:10.6,f:0.3,fi:1.7,su:8.4,sat:0,na:0,st:"crudo",u:140},
+{n:"Albaricoque",cat:"Frutas",k:48,p:1.4,c:11,f:0.4,fi:2,su:9.2,sat:0,na:0.001,st:"crudo",u:40},
+{n:"Ciruela",cat:"Frutas",k:46,p:0.7,c:11,f:0.3,fi:1.4,su:9.9,sat:0,na:0,st:"crudo",u:60},
+{n:"Caqui",cat:"Frutas",k:70,p:0.6,c:18.6,f:0.2,fi:3.6,su:12.5,sat:0,na:0.001,st:"crudo",u:150},
+{n:"Lima",cat:"Frutas",k:30,p:0.7,c:10.5,f:0.2,fi:2.8,su:1.7,sat:0,na:0.002,st:"crudo",u:60},
+{n:"Limón",cat:"Frutas",k:29,p:1.1,c:9.3,f:0.3,fi:2.8,su:2.5,sat:0,na:0.002,st:"crudo",u:60},
+{n:"Mandarina",cat:"Frutas",k:53,p:0.8,c:13.3,f:0.3,fi:1.8,su:10.6,sat:0,na:0.002,st:"crudo",u:80},
+{n:"Arándanos",cat:"Frutas",k:57,p:0.7,c:14.5,f:0.3,fi:2.4,su:9.7,sat:0,na:0.001,st:"crudo",u:10},
+{n:"Frambuesas",cat:"Frutas",k:52,p:1.2,c:11.9,f:0.7,fi:6.5,su:4.4,sat:0,na:0.001,st:"crudo",u:5},
+{n:"Moras",cat:"Frutas",k:43,p:1.4,c:9.6,f:0.5,fi:5.3,su:4.9,sat:0,na:0.001,st:"crudo",u:5},
+{n:"Coco (pulpa)",cat:"Frutas",k:354,p:3.3,c:15,f:33.5,fi:9,su:6.2,sat:29.7,na:0.02,st:"crudo",u:40},
+{n:"Chirimoya",cat:"Frutas",k:75,p:1.6,c:18,f:0.3,fi:3.3,su:14,sat:0,na:0.009,st:"crudo",u:200},
+{n:"Membrillo",cat:"Frutas",k:57,p:0.4,c:15,f:0.1,fi:1.9,su:12,sat:0,na:0.004,st:"crudo",u:150},
+{n:"Fruta de la pasión",cat:"Frutas",k:97,p:2.2,c:23,f:0.7,fi:10.4,su:11.2,sat:0,na:0.028,st:"crudo",u:50},
+{n:"Litchi",cat:"Frutas",k:66,p:0.8,c:16.5,f:0.4,fi:1.3,su:15.2,sat:0,na:0.001,st:"crudo",u:10},
+{n:"Alcachofa cocida",cat:"Verduras y hortalizas",k:47,p:3.3,c:10.5,f:0.2,fi:5.4,su:1,sat:0,na:0.09,st:"cocido",u:120},
+{n:"Espárragos",cat:"Verduras y hortalizas",k:20,p:2.2,c:3.9,f:0.1,fi:2.1,su:1.9,sat:0,na:0.002,st:"crudo",u:20},
+{n:"Judías verdes crudas",cat:"Verduras y hortalizas",k:31,p:1.8,c:7,f:0.1,fi:3.4,su:3.3,sat:0,na:0.007,st:"crudo",u:100},
+{n:"Guisantes",cat:"Verduras y hortalizas",k:81,p:5.4,c:14,f:0.4,fi:5.1,su:5.7,sat:0.1,na:0.005,st:"cocido",u:80},
+{n:"Nabo",cat:"Verduras y hortalizas",k:28,p:0.9,c:6.4,f:0.1,fi:1.8,su:3.8,sat:0,na:0.067,st:"crudo",u:100},
+{n:"Chirivía",cat:"Verduras y hortalizas",k:75,p:1.2,c:18,f:0.3,fi:4.9,su:4.8,sat:0,na:0.01,st:"crudo",u:100},
+{n:"Calabaza",cat:"Verduras y hortalizas",k:26,p:1,c:6.5,f:0.1,fi:0.5,su:2.8,sat:0,na:0.001,st:"crudo",u:200},
+{n:"Setas (shiitake)",cat:"Verduras y hortalizas",k:34,p:2.2,c:6.8,f:0.5,fi:2.5,su:2.4,sat:0.1,na:0.009,st:"crudo",u:70},
+{n:"Algas (wakame)",cat:"Verduras y hortalizas",k:45,p:3,c:9.1,f:0.6,fi:0.5,su:0.4,sat:0.1,na:0.9,st:"crudo",u:10},
+{n:"Jengibre fresco",cat:"Especias y condimentos",k:80,p:1.8,c:18,f:0.8,fi:2,su:1.7,sat:0.2,na:0.01,st:"crudo",u:5},
+{n:"Canela en polvo",cat:"Especias y condimentos",k:247,p:4,c:81,f:1.2,fi:53,su:2.2,sat:0.3,na:0.01,st:"crudo",u:2},
+{n:"Pimienta negra",cat:"Especias y condimentos",k:251,p:10.4,c:64,f:3.3,fi:25,su:0.6,sat:1,na:0.02,st:"crudo",u:2},
+{n:"Pimentón",cat:"Especias y condimentos",k:282,p:14,c:34,f:13,fi:35,su:10,sat:2,na:0.07,st:"crudo",u:2},
+{n:"Comino",cat:"Especias y condimentos",k:375,p:17.8,c:44,f:22,fi:10.5,su:2.3,sat:1.5,na:0.17,st:"crudo",u:2},
+{n:"Orégano seco",cat:"Especias y condimentos",k:265,p:9,c:69,f:4.3,fi:42.5,su:4.1,sat:1.6,na:0.025,st:"crudo",u:1},
+{n:"Perejil fresco",cat:"Especias y condimentos",k:36,p:3,c:6.3,f:0.8,fi:3.3,su:0.9,sat:0.1,na:0.056,st:"crudo",u:4},
+{n:"Albahaca fresca",cat:"Especias y condimentos",k:23,p:3.2,c:2.6,f:0.6,fi:1.6,su:0.3,sat:0,na:0.004,st:"crudo",u:2},
+{n:"Sal común",cat:"Especias y condimentos",k:0,p:0,c:0,f:0,fi:0,su:0,sat:0,na:100,st:"crudo",u:1},
+{n:"Vinagre de vino",cat:"Especias y condimentos",k:19,p:0,c:0.4,f:0,fi:0,su:0.4,sat:0,na:0.01,st:"crudo",u:15},
+{n:"Salsa de soja",cat:"Especias y condimentos",k:53,p:8,c:4.9,f:0.1,fi:0.8,su:0.4,sat:0,na:5.5,st:"crudo",u:15},
+{n:"Mostaza",cat:"Especias y condimentos",k:66,p:4.4,c:5,f:3.4,fi:3.3,su:3,sat:0.2,na:1.1,st:"crudo",u:5},
+{n:"Levadura de cerveza",cat:"Especias y condimentos",k:325,p:45,c:35,f:4,fi:27,su:3,sat:1,na:0.08,st:"crudo",u:5},
+{n:"Caldo de pollo (concentrado)",cat:"Especias y condimentos",k:19,p:1.2,c:2.2,f:0.6,fi:0,su:0.5,sat:0.2,na:2.3,st:"cocido",u:200},
+{n:"Sushi (nigiri salmón, unidad)",cat:"Comida internacional",k:48,p:2.5,c:7.3,f:0.7,fi:0.1,su:0.6,sat:0.1,na:0.2,st:"cocido",u:28},
+{n:"Ramen (caldo con fideos)",cat:"Comida internacional",k:436,p:18,c:65,f:11,fi:2.6,su:2,sat:4,na:2.4,st:"cocido",u:500},
+{n:"Curry de pollo con arroz",cat:"Comida internacional",k:160,p:9,c:14,f:7.5,fi:1.2,su:2,sat:3,na:0.6,st:"cocido",u:300},
+{n:"Tacos de carne (unidad)",cat:"Comida internacional",k:226,p:11,c:20,f:11,fi:2,su:1.5,sat:4.5,na:0.5,st:"cocido",u:100},
+{n:"Guacamole",cat:"Comida internacional",k:150,p:2,c:8.5,f:13,fi:6.7,su:0.7,sat:2,na:0.4,st:"crudo",u:40},
+{n:"Burrito de pollo",cat:"Comida internacional",k:206,p:10,c:24,f:8,fi:2,su:1.5,sat:2.5,na:0.6,st:"cocido",u:250},
+{n:"Falafel",cat:"Comida internacional",k:333,p:13.3,c:31.8,f:17.8,fi:4.9,su:3.9,sat:2.4,na:0.6,st:"cocido",u:17},
+{n:"Lasaña de carne",cat:"Comida internacional",k:150,p:8.5,c:12,f:7.5,fi:1,su:3,sat:3.5,na:0.5,st:"cocido",u:250},
+{n:"Risotto",cat:"Comida internacional",k:166,p:3.8,c:25,f:5.5,fi:0.6,su:0.8,sat:3,na:0.5,st:"cocido",u:250},
+{n:"Pad thai",cat:"Comida internacional",k:181,p:7,c:24,f:6,fi:1.2,su:5,sat:1.2,na:0.7,st:"cocido",u:300},
+{n:"Kebab (döner, bocadillo)",cat:"Comida internacional",k:250,p:12,c:22,f:13,fi:1.5,su:2,sat:4.5,na:0.9,st:"cocido",u:250},
+{n:"Pollo frito (comercial)",cat:"Comida internacional",k:246,p:16.5,c:11.6,f:15,fi:0.5,su:0.5,sat:3.6,na:0.8,st:"cocido",u:150},
+{n:"Patatas fritas (restaurante)",cat:"Comida internacional",k:312,p:3.4,c:41,f:15,fi:3.8,su:0.3,sat:2,na:0.5,st:"cocido",u:150},
+{n:"Nachos con queso",cat:"Comida internacional",k:346,p:9,c:36,f:19,fi:3,su:1.5,sat:6,na:1,st:"cocido",u:150},
+{n:"Empanada",cat:"Comida internacional",k:270,p:7,c:28,f:14,fi:1.2,su:2,sat:5,na:0.7,st:"cocido",u:100},
+{n:"Churros",cat:"Otros",k:376,p:5.7,c:42,f:21,fi:1,su:10,sat:9,na:0.5,st:"cocido",u:30},
+{n:"Turrón duro",cat:"Otros",k:502,p:10,c:52,f:29,fi:3,su:48,sat:3,na:0.05,st:"crudo",u:20},
+{n:"Helado de vainilla",cat:"Otros",k:207,p:3.5,c:24,f:11,fi:0.5,su:21,sat:6.8,na:0.08,st:"crudo",u:60},
+{n:"Barrita de cereales",cat:"Otros",k:410,p:6,c:65,f:14,fi:4,su:30,sat:6,na:0.3,st:"crudo",u:25},
+{n:"Barrita energética de proteínas",cat:"Otros",k:380,p:30,c:35,f:12,fi:5,su:15,sat:5,na:0.4,st:"crudo",u:60},
+{n:"Patatas bravas",cat:"Otros",k:170,p:2.3,c:20,f:9,fi:1.8,su:1.5,sat:1.5,na:0.6,st:"cocido",u:200},
+{n:"Pan con tomate",cat:"Otros",k:200,p:5.5,c:30,f:7,fi:2.2,su:3,sat:1,na:0.6,st:"cocido",u:60},
+{n:"Bocadillo de jamón",cat:"Otros",k:280,p:16,c:35,f:9,fi:1.8,su:2,sat:3,na:1.5,st:"cocido",u:150},
+{n:"Ensaladilla rusa",cat:"Otros",k:190,p:4,c:12,f:14,fi:1.2,su:1.5,sat:2,na:0.5,st:"cocido",u:150},
+{n:"Cocido/potaje (plato completo)",cat:"Otros",k:140,p:9,c:12,f:6,fi:3,su:1,sat:2,na:0.7,st:"cocido",u:350},
+{n:"Caldo vegetal",cat:"Otros",k:10,p:0.5,c:1.8,f:0.1,fi:0.3,su:1,sat:0,na:0.5,st:"cocido",u:250},
+{n:"Smoothie de frutas",cat:"Bebidas",k:60,p:0.8,c:14,f:0.3,fi:1.2,su:12,sat:0,na:0.01,st:"crudo",u:250},
+{n:"Batido de chocolate",cat:"Bebidas",k:83,p:3.2,c:12,f:2.5,fi:0.5,su:11,sat:1.5,na:0.09,st:"crudo",u:200},
+{n:"Horchata",cat:"Bebidas",k:102,p:0.8,c:19,f:2.5,fi:0.3,su:17,sat:0.4,na:0.01,st:"crudo",u:200},
+{n:"Agua con gas",cat:"Bebidas",k:0,p:0,c:0,f:0,fi:0,su:0,sat:0,na:0.01,st:"crudo",u:330},
+{n:"Vino blanco",cat:"Bebidas",k:82,p:0.1,c:2.6,f:0,fi:0,su:1.2,sat:0,na:0.005,st:"crudo",u:150},
+{n:"Cava/espumoso",cat:"Bebidas",k:76,p:0.2,c:1.5,f:0,fi:0,su:1,sat:0,na:0.005,st:"crudo",u:150},
+{n:"Whisky/licores (40%)",cat:"Bebidas",k:250,p:0,c:0,f:0,fi:0,su:0,sat:0,na:0,st:"crudo",u:40},
+{n:"Sidra",cat:"Bebidas",k:48,p:0,c:2.5,f:0,fi:0,su:2.5,sat:0,na:0.002,st:"crudo",u:200},
+{n:"Leche de coco",cat:"Bebidas",k:230,p:2.3,c:5.5,f:24,fi:2.2,su:3.3,sat:21,na:0.015,st:"crudo",u:200},
+{n:"Leche de arroz",cat:"Bebidas",k:47,p:0.3,c:9.2,f:1,fi:0.3,su:4.5,sat:0.1,na:0.04,st:"crudo",u:200}
+].map(f=>({...f,src:"Valores de referencia aproximados (compilados para esta app; no en tiempo real)"}));
+const CATS = ["Todos",...new Set(FOODS.map(f=>f.cat))];
+const EDU = [
+{t:"Energía (kcal)",d:"Las calorías miden la energía que el cuerpo obtiene de un alimento. Provienen de las proteínas, los hidratos de carbono, las grasas y, en el caso de las bebidas alcohólicas, también del alcohol."},
+{t:"Proteínas",d:"Aportan 4 kcal por gramo y son necesarias para construir y reparar tejidos. Se encuentran en carnes, pescados, huevos, lácteos, legumbres y frutos secos."},
+{t:"Carbohidratos",d:"Aportan 4 kcal por gramo y son la principal fuente de energía rápida del cuerpo. Incluyen azúcares simples y almidones presentes en cereales, legumbres, frutas y verduras."},
+{t:"Grasas",d:"Aportan 9 kcal por gramo, más del doble que proteínas o hidratos. Son esenciales para absorber ciertas vitaminas y forman parte de las membranas celulares."},
+{t:"Fibra",d:"Es un tipo de carbohidrato que el cuerpo no digiere del todo. Ayuda al tránsito intestinal y se encuentra en legumbres, cereales integrales, frutas y verduras."},
+{t:"Vitaminas y minerales",d:"Se necesitan en pequeñas cantidades pero son esenciales para múltiples funciones del organismo. Una alimentación variada con frutas, verduras, lácteos y proteínas suele cubrir las necesidades básicas."},
+{t:"Hidratación",d:"El agua no aporta calorías pero es esencial para prácticamente todas las funciones del cuerpo. Se obtiene del agua que bebemos y también de muchos alimentos."},
+{t:"Etiquetado nutricional",d:"Las etiquetas muestran los valores por 100 g/ml y, a veces, por ración. Comparar por 100 g permite comparar productos de forma homogénea, al margen del tamaño del envase."},
+{t:"Alimentación variada",d:"Combinar distintos grupos de alimentos ayuda a cubrir las necesidades de energía, proteínas, grasas, fibra, vitaminas y minerales de forma conjunta."},
+{t:"Crudo vs. cocinado",d:"Cocinar un alimento puede cambiar su peso (por pérdida de agua) y, por tanto, su concentración de nutrientes por 100 g, aunque la cantidad total de nutrientes del alimento varíe poco."}
+];
+const LS = {
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+let settings = LS.get('nutrilab_settings',{theme:'auto',decimals:1});
+let recipes = LS.get('nutrilab_recipes',[]);
+let favorites = LS.get('nutrilab_favorites',[]);
+let customFoods = LS.get('nutrilab_custom_foods',[]);
+const ALLFOODS = ()=>[...FOODS,...customFoods];
+let ingredients = [];
+let compareList = [];
+const COOK_FACTOR = 1.1;
+function uid(){return Math.random().toString(36).slice(2,9)}
+function nrm(s){return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+function fmt(n){return Number(n).toFixed(settings.decimals)}
+function dv(v,suf){return v===null||v===undefined?'<span class="sub">Dato no disponible</span>':fmt(v)+(suf||'')}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(()=>t.classList.remove('show'),2200)}
+
+function applyTheme(){
+  const r=document.documentElement;
+  if(settings.theme==='auto') r.removeAttribute('data-theme');
+  else r.setAttribute('data-theme',settings.theme);
+}
+applyTheme();
+
+// ---------- ROUTING ----------
+const VIEWS = ['inicio','analizar','alimentos','escaner','recetario','comparar','aprender','ajustes'];
+function go(view){
+  if(!VIEWS.includes(view)) view='inicio';
+  location.hash = '#'+view;
+}
+function renderRoute(){
+  let v = (location.hash||'').replace('#','');
+  if(!VIEWS.includes(v)) v='inicio';
+  document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active', el.id==='view-'+v));
+  document.querySelectorAll('.navitem').forEach(el=>el.classList.toggle('active', el.dataset.view===v));
+  document.querySelectorAll('.bn-item').forEach(el=>el.classList.toggle('active', el.dataset.view===v));
+  if(v==='inicio') renderHome();
+  if(v==='alimentos') renderExplorer();
+  if(v==='recetario') renderRecetario();
+  if(v==='comparar') renderComparator();
+  if(v==='aprender') renderEdu();
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',renderRoute);
+document.querySelectorAll('.navitem,.bn-item').forEach(el=>el.onclick=()=>go(el.dataset.view));
+document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>go(el.dataset.go));
+
+// ---------- HOME ----------
+function renderHome(){
+  const h=new Date().getHours();
+  document.getElementById('greeting').textContent = (h<12?'Buenos días':h<20?'Buenas tardes':'Buenas noches')+' 👋';
+  const tip = EDU[Math.floor(Math.random()*EDU.length)];
+  document.getElementById('home-tip').textContent = tip.d;
+  const rc = document.getElementById('home-recent');
+  rc.innerHTML = recipes.length ? recipes.slice(-3).reverse().map(r=>`<div class="result-item" data-r="${r.name}"><span>${r.name}</span><span class="sub">${r.ingredients.length} ingr.</span></div>`).join('') : '<div class="empty">Todavía no has guardado recetas. Prueba "Analizar receta".</div>';
+  rc.querySelectorAll('.result-item').forEach(el=>el.onclick=()=>{loadRecipe(el.dataset.r);go('analizar')});
+  const fv = document.getElementById('home-favs');
+  const favFoods = ALLFOODS().filter(f=>favorites.includes(f.n));
+  fv.innerHTML = favFoods.length ? favFoods.slice(0,5).map(f=>`<div class="result-item" data-f="${f.n}"><span>${f.n}</span><span class="sub">${f.k} kcal/100g</span></div>`).join('') : '<div class="empty">Marca alimentos con ★ en "Alimentos" para verlos aquí.</div>';
+  fv.querySelectorAll('.result-item').forEach(el=>el.onclick=()=>openFoodModal(el.dataset.f));
+}
+document.getElementById('home-search').addEventListener('input',e=>{
+  const q=e.target.value; const box=document.getElementById('home-results');
+  if(!q){box.innerHTML='';return}
+  const m=ALLFOODS().filter(f=>nrm(f.n).includes(nrm(q))).slice(0,6);
+  box.innerHTML = m.map(f=>`<div class="result-item" data-f="${f.n}"><span>${f.n}</span><span class="sub">${f.k} kcal/100g</span></div>`).join('') || '<div class="empty">Sin resultados</div>';
+  box.querySelectorAll('.result-item').forEach(el=>el.onclick=()=>openFoodModal(el.dataset.f));
+});
+
+// ---------- ANALIZAR (recipe builder) ----------
+document.getElementById('tabBuscarBtn').onclick=()=>{document.getElementById('tabBuscarBtn').classList.add('on');document.getElementById('tabManualBtn').classList.remove('on');document.getElementById('tab-buscar').style.display='block';document.getElementById('tab-manual').style.display='none'};
+document.getElementById('tabManualBtn').onclick=()=>{document.getElementById('tabManualBtn').classList.add('on');document.getElementById('tabBuscarBtn').classList.remove('on');document.getElementById('tab-manual').style.display='block';document.getElementById('tab-buscar').style.display='none'};
+document.getElementById('search').addEventListener('input',e=>{
+  const q=e.target.value; const box=document.getElementById('results');
+  if(!q){box.innerHTML='';return}
+  const m=ALLFOODS().filter(f=>nrm(f.n).includes(nrm(q))).slice(0,8);
+  box.innerHTML = m.length ? m.map(f=>`<div class="result-item" data-n="${f.n}"><span>${f.n}<br><span class="sub">${f.cat}</span></span><span class="sub">${f.k} kcal/100g</span></div>`).join('') : '<div class="empty">Sin resultados. Prueba con "Manual".</div>';
+  box.querySelectorAll('.result-item').forEach(el=>el.onclick=()=>{
+    const f=ALLFOODS().find(x=>x.n===el.dataset.n);
+    addIngredient({name:f.n,k:f.k,p:f.p,c:f.c,f:f.f,qty:100,unit:'g',unitG:f.u,cooked:f.st==='cocido'});
+  });
+});
+document.getElementById('addManual').onclick=()=>{
+  const name=document.getElementById('m-name').value.trim();
+  const k=parseFloat(document.getElementById('m-kcal').value)||0;
+  const p=parseFloat(document.getElementById('m-p').value)||0;
+  const c=parseFloat(document.getElementById('m-c').value)||0;
+  const f=parseFloat(document.getElementById('m-f').value)||0;
+  if(!name) return;
+  addIngredient({name,k,p,c,f,qty:100,unit:'g',unitG:100,cooked:false,manual:true});
+  customFoods.push({n:name,cat:'Personalizado',k,p,c,f,fi:null,su:null,sat:null,na:null,st:'crudo',u:100,src:'Dato introducido manualmente por el usuario'});
+  LS.set('nutrilab_custom_foods',customFoods);
+  ['m-name','m-kcal','m-p','m-c','m-f'].forEach(id=>document.getElementById(id).value='');
+  toast('Alimento añadido');
+};
+function addIngredient(ing){ingredients.push({id:uid(),...ing});renderIngredients()}
+function calcGrams(ing){return ing.unit==='unidad'?ing.qty*(ing.unitG||100):ing.qty}
+function calcMacros(ing){const grams=calcGrams(ing);const factor=(grams/100)*(ing.cooked?COOK_FACTOR:1);return{kcal:ing.k*factor,p:ing.p*factor,c:ing.c*factor,f:ing.f*factor,grams}}
+function renderIngredients(){
+  const box=document.getElementById('ingredients');
+  if(!ingredients.length){box.innerHTML='<div class="empty"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6h4l-9 12 2-9H7z"/></svg><br>Aún no has añadido ningún ingrediente.</div>';updateSummary();return}
+  box.innerHTML=ingredients.map(ing=>{const m=calcMacros(ing);return `<div class="ingredient" data-id="${ing.id}">
+    <div class="name"><b>${ing.name}</b><span>${Math.round(m.kcal)} kcal · P ${fmt(m.p)} · H ${fmt(m.c)} · G ${fmt(m.f)}</span></div>
+    <input type="number" min="0" value="${ing.qty}" class="qty-input">
+    <select class="unit"><option value="g" ${ing.unit==='g'?'selected':''}>g</option><option value="ml" ${ing.unit==='ml'?'selected':''}>ml</option><option value="unidad" ${ing.unit==='unidad'?'selected':''}>ud</option></select>
+    <div class="state-toggle"><button class="crudo ${!ing.cooked?'on':''}">Crudo</button><button class="cocido ${ing.cooked?'on':''}">Cocido</button></div>
+    <button class="btn-text dup" title="Duplicar">⧉</button><button class="btn-text del">✕</button></div>`}).join('');
+  box.querySelectorAll('.ingredient').forEach(el=>{
+    const id=el.dataset.id; const ing=ingredients.find(i=>i.id===id);
+    el.querySelector('.qty-input').onchange=e=>{ing.qty=parseFloat(e.target.value)||0;renderIngredients()};
+    el.querySelector('.unit').onchange=e=>{ing.unit=e.target.value;renderIngredients()};
+    el.querySelector('.crudo').onclick=()=>{ing.cooked=false;renderIngredients()};
+    el.querySelector('.cocido').onclick=()=>{ing.cooked=true;renderIngredients()};
+    el.querySelector('.dup').onclick=()=>{ingredients.push({...ing,id:uid()});renderIngredients()};
+    el.querySelector('.del').onclick=()=>{ingredients=ingredients.filter(i=>i.id!==id);renderIngredients()};
+  });
+  updateSummary();
+}
+function totals(){return ingredients.reduce((t,ing)=>{const m=calcMacros(ing);t.kcal+=m.kcal;t.p+=m.p;t.c+=m.c;t.f+=m.f;t.g+=m.grams;return t},{kcal:0,p:0,c:0,f:0,g:0})}
+function updateSummary(){
+  const t=totals();
+  document.getElementById('legP').textContent=fmt(t.p)+' g';
+  document.getElementById('legC').textContent=fmt(t.c)+' g';
+  document.getElementById('legF').textContent=fmt(t.f)+' g';
+  document.getElementById('kcalCenter').textContent=Math.round(t.kcal);
+  document.getElementById('totGramos').textContent=Math.round(t.g)+' g';
+  document.getElementById('totKcal100').textContent=t.g?Math.round(t.kcal/t.g*100):0;
+  document.getElementById('totIng').textContent=ingredients.length;
+  const pk=t.p*4,ck=t.c*4,fk=t.f*9,sum=pk+ck+fk||1;
+  const pPct=pk/sum*360,cPct=ck/sum*360;
+  document.getElementById('donut').style.background= sum<=1?'var(--border)':`conic-gradient(var(--protein) 0deg ${pPct}deg, var(--carbs) ${pPct}deg ${pPct+cPct}deg, var(--fat) ${pPct+cPct}deg 360deg)`;
+  const incomplete = ingredients.some(ing=>ing.manual && (!ing.k));
+  document.getElementById('incompleteWarn').innerHTML = incomplete ? '<div class="note warn" style="margin-top:10px">Algunos ingredientes manuales pueden tener datos incompletos.</div>' : '';
+}
+document.getElementById('saveRecipe').onclick=()=>{
+  const name=document.getElementById('recipeName').value.trim();
+  if(!name||!ingredients.length){toast('Pon un nombre y al menos un ingrediente');return}
+  recipes=recipes.filter(r=>r.name!==name);
+  recipes.push({name,ingredients:JSON.parse(JSON.stringify(ingredients)),date:new Date().toISOString(),desc:'',time:'',servings:'',cat:'General',instr:''});
+  LS.set('nutrilab_recipes',recipes);
+  document.getElementById('recipeName').value='';
+  toast('Receta guardada');
+};
+function loadRecipe(name){const r=recipes.find(x=>x.name===name);if(!r)return;ingredients=JSON.parse(JSON.stringify(r.ingredients));document.getElementById('recipeName').value=r.name;renderIngredients()}
+document.getElementById('printBtn').onclick=()=>{
+  const t=totals();
+  document.getElementById('f-name').textContent=document.getElementById('recipeName').value||'Sin nombre';
+  document.getElementById('f-gramos').textContent=Math.round(t.g)+' g';
+  document.getElementById('f-kcal').textContent=Math.round(t.kcal);
+  document.getElementById('f-table').innerHTML='<tr style="text-align:left;border-bottom:1px solid #ccc"><th>Ingrediente</th><th>Cantidad</th><th>Kcal</th><th>P</th><th>H</th><th>G</th></tr>'+
+    ingredients.map(ing=>{const m=calcMacros(ing);return `<tr><td>${ing.name}${ing.cooked?' (cocido)':''}</td><td>${ing.qty} ${ing.unit}</td><td>${Math.round(m.kcal)}</td><td>${fmt(m.p)}</td><td>${fmt(m.c)}</td><td>${fmt(m.f)}</td></tr>`}).join('');
+  document.getElementById('f-100').textContent = t.g?`${Math.round(t.kcal/t.g*100)} kcal, ${fmt(t.p/t.g*100)}g proteína, ${fmt(t.c/t.g*100)}g hidratos, ${fmt(t.f/t.g*100)}g grasas`:'—';
+  const btn=document.getElementById('printBtn');btn.textContent='Ficha lista · usa Exportar → PDF del menú';setTimeout(()=>btn.textContent='Generar ficha para imprimir / PDF',4000);
+};
+renderIngredients();
+
+// ---------- EXPLORADOR ----------
+let afCat='Todos';
+function renderExplorer(){
+  document.getElementById('food-count').textContent = ALLFOODS().length+' alimentos en la biblioteca';
+  const catsBox=document.getElementById('af-cats');
+  catsBox.innerHTML = CATS.map(c=>`<span class="chip-filter ${c===afCat?'on':''}" data-c="${c}">${c}</span>`).join('');
+  catsBox.querySelectorAll('.chip-filter').forEach(el=>el.onclick=()=>{afCat=el.dataset.c;renderExplorer()});
+  const q=document.getElementById('af-search').value;
+  let list = ALLFOODS().filter(f=> (afCat==='Todos'||f.cat===afCat) && nrm(f.n).includes(nrm(q)) );
+  const box=document.getElementById('af-list');
+  box.innerHTML = list.length ? list.map(f=>`<div class="recipe-card" data-f="${f.n}"><div class="ph"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Z"/></svg></div><b>${f.n} <span class="fav-star ${favorites.includes(f.n)?'on':''}" data-fav="${f.n}">★</span></b><span class="sub">${f.k} kcal/100g · ${f.cat}</span></div>`).join('') : '<div class="empty">Sin resultados para esa búsqueda.</div>';
+  box.querySelectorAll('.recipe-card').forEach(el=>el.onclick=(e)=>{if(e.target.dataset.fav)return;openFoodModal(el.dataset.f)});
+  box.querySelectorAll('.fav-star').forEach(el=>el.onclick=(e)=>{e.stopPropagation();toggleFav(el.dataset.fav)});
+}
+document.getElementById('af-search').addEventListener('input',renderExplorer);
+function toggleFav(name){favorites=favorites.includes(name)?favorites.filter(x=>x!==name):[...favorites,name];LS.set('nutrilab_favorites',favorites);renderExplorer()}
+function openFoodModal(name){
+  const f=ALLFOODS().find(x=>x.n===name); if(!f) return;
+  document.getElementById('foodModal').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:start"><div><h2 style="margin:0">${f.n}</h2><span class="badge">${f.cat}</span> <span class="badge">${f.st==='cocido'?'Cocinado':'Crudo'}</span></div><button class="btn-text" id="closeModal">✕</button></div>
+    <p class="sub" style="margin-top:10px">Valores de referencia por 100 g/ml</p>
+    <table class="nutri-table">
+      <tr><td>Energía</td><td>${dv(f.k,' kcal')}</td></tr>
+      <tr><td>Proteínas</td><td>${dv(f.p,' g')}</td></tr>
+      <tr><td>Carbohidratos</td><td>${dv(f.c,' g')}</td></tr>
+      <tr><td>— de los cuales azúcares</td><td>${dv(f.su,' g')}</td></tr>
+      <tr><td>Grasas</td><td>${dv(f.f,' g')}</td></tr>
+      <tr><td>— de las cuales saturadas</td><td>${dv(f.sat,' g')}</td></tr>
+      <tr><td>Fibra</td><td>${dv(f.fi,' g')}</td></tr>
+      <tr><td>Sal</td><td>${dv(f.na,' g')}</td></tr>
+    </table>
+    <p class="note" style="margin-top:12px">Fuente: ${f.src}</p>
+    <div class="row g2" style="margin-top:14px"><button class="btn-primary" id="modalAdd">Añadir a receta actual</button><button class="btn-ghost" id="modalFav">${favorites.includes(f.n)?'Quitar de favoritos':'Añadir a favoritos'}</button></div>`;
+  document.getElementById('foodModalBg').classList.add('open');
+  document.getElementById('closeModal').onclick=()=>document.getElementById('foodModalBg').classList.remove('open');
+  document.getElementById('modalAdd').onclick=()=>{addIngredient({name:f.n,k:f.k,p:f.p,c:f.c,f:f.f,qty:100,unit:'g',unitG:f.u,cooked:f.st==='cocido'});toast('Añadido a la receta');document.getElementById('foodModalBg').classList.remove('open');go('analizar')};
+  document.getElementById('modalFav').onclick=()=>{toggleFav(f.n);document.getElementById('foodModalBg').classList.remove('open')};
+}
+document.getElementById('foodModalBg').onclick=(e)=>{if(e.target.id==='foodModalBg')e.target.classList.remove('open')};
+
+// ---------- RECETARIO ----------
+let recView='grid';
+document.getElementById('recGrid').onclick=()=>{recView='grid';document.getElementById('recGrid').classList.add('on');document.getElementById('recList').classList.remove('on');renderRecetario()};
+document.getElementById('recList').onclick=()=>{recView='list';document.getElementById('recList').classList.add('on');document.getElementById('recGrid').classList.remove('on');renderRecetario()};
+function renderRecetario(){
+  document.getElementById('rec-count').textContent = recipes.length+' recetas guardadas';
+  const box=document.getElementById('recetario-list');
+  if(!recipes.length){box.innerHTML='<div class="empty"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/></svg><br>Aún no has guardado ninguna receta. Ve a "Analizar receta" para crear la primera.</div>';return}
+  if(recView==='grid'){
+    box.innerHTML = '<div class="grid-cards">'+recipes.map(r=>{const t=r.ingredients.reduce((a,i)=>{const grams=i.unit==='unidad'?i.qty*(i.unitG||100):i.qty;const fac=grams/100*(i.cooked?COOK_FACTOR:1);return a+i.k*fac},0);
+    return `<div class="recipe-card" data-r="${r.name}"><div class="ph"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6h4l-9 12 2-9H7z"/></svg></div><b>${r.name}</b><span class="sub">${Math.round(t)} kcal · ${r.ingredients.length} ingr.</span></div>`}).join('')+'</div>';
+  } else {
+    box.innerHTML = recipes.map(r=>`<div class="lib-item"><div style="display:flex;justify-content:space-between;align-items:center"><b>${r.name}</b><div class="row" style="display:flex;gap:4px"><button class="btn-text load" data-r="${r.name}">Abrir</button><button class="btn-text dup" data-r="${r.name}">Duplicar</button><button class="btn-danger del" data-r="${r.name}">Eliminar</button></div></div><span class="sub">${r.ingredients.length} ingredientes</span></div>`).join('');
+  }
+  box.querySelectorAll('[data-r]').forEach(el=>el.onclick=(e)=>{
+    if(e.target.classList.contains('dup')){const r=recipes.find(x=>x.name===el.dataset.r);const copy={...r,name:r.name+' (copia)'};recipes.push(copy);LS.set('nutrilab_recipes',recipes);renderRecetario();toast('Receta duplicada');return}
+    if(e.target.classList.contains('del')){recipes=recipes.filter(x=>x.name!==el.dataset.r);LS.set('nutrilab_recipes',recipes);renderRecetario();toast('Receta eliminada');return}
+    loadRecipe(el.dataset.r);go('analizar');
+  });
+}
+
+// ---------- COMPARADOR ----------
+document.getElementById('cmp-search').addEventListener('input',e=>{
+  const q=e.target.value;const box=document.getElementById('cmp-results');
+  if(!q){box.innerHTML='';return}
+  const m=ALLFOODS().filter(f=>nrm(f.n).includes(nrm(q)) && !compareList.includes(f.n)).slice(0,6);
+  box.innerHTML = m.map(f=>`<div class="result-item" data-n="${f.n}"><span>${f.n}</span><span class="sub">${f.k} kcal</span></div>`).join('');
+  box.querySelectorAll('.result-item').forEach(el=>el.onclick=()=>{if(compareList.length>=3){toast('Máximo 3 alimentos');return}compareList.push(el.dataset.n);document.getElementById('cmp-search').value='';box.innerHTML='';renderComparator()});
+});
+function renderComparator(){
+  const chips=document.getElementById('cmp-chips');
+  chips.innerHTML = compareList.map(n=>`<span class="chip-filter on">${n} <b style="cursor:pointer" data-rm="${n}">✕</b></span>`).join('');
+  chips.querySelectorAll('[data-rm]').forEach(el=>el.onclick=()=>{compareList=compareList.filter(x=>x!==el.dataset.rm);renderComparator()});
+  const box=document.getElementById('cmp-table');
+  if(compareList.length<2){box.innerHTML='<div class="empty">Añade al menos dos alimentos para compararlos.</div>';return}
+  const foods=compareList.map(n=>ALLFOODS().find(f=>f.n===n));
+  const metrics=[['Energía','k','kcal',900],['Proteínas','p','g',35],['Carbohidratos','c','g',85],['Azúcares','su','g',85],['Grasas','f','g',100],['Saturadas','sat','g',35],['Fibra','fi','g',15],['Sal','na','g',3]];
+  box.innerHTML = metrics.map(([label,key,unit,max])=>'<div class="card"><h2 style="margin-bottom:10px">'+label+'</h2>'+
+    foods.map(f=>{const v=f[key];const pct=v===null?0:Math.min(100,v/max*100);return `<div class="bar-row"><div class="lbl"><span>${f.n}</span><span>${dv(v,' '+unit)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:var(--green)"></div></div></div>`}).join('')+'</div>').join('');
+}
+
+// ---------- APRENDER ----------
+function renderEdu(){
+  document.getElementById('edu-list').innerHTML = EDU.map(e=>`<div class="edu-card"><h3>${e.t}</h3><p>${e.d}</p></div>`).join('');
+}
+
+// ---------- ESCÁNER ----------
+document.getElementById('scTabCode').onclick=()=>{document.getElementById('scTabCode').classList.add('on');document.getElementById('scTabPhoto').classList.remove('on');document.getElementById('sc-code').style.display='block';document.getElementById('sc-photo').style.display='none'};
+document.getElementById('scTabPhoto').onclick=()=>{document.getElementById('scTabPhoto').classList.add('on');document.getElementById('scTabCode').classList.remove('on');document.getElementById('sc-photo').style.display='block';document.getElementById('sc-code').style.display='none'};
+document.getElementById('barcodeBtn').onclick=()=>toast('Esta función necesita conexión a una API externa, no disponible en este entorno');
+let capturedImg=null;
+document.getElementById('fileBtn').onclick=()=>document.getElementById('fileInput').click();
+document.getElementById('fileInput').addEventListener('change',e=>{
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{capturedImg=ev.target.result;document.getElementById('camBox').innerHTML=`<img src="${capturedImg}">`;document.getElementById('analyzeBtn').disabled=false};
+  reader.readAsDataURL(file);
+});
+document.getElementById('camBtn').onclick=async()=>{
+  const camBox=document.getElementById('camBox');
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    camBox.innerHTML='<div class="note warn" style="margin:10px">Este navegador no expone acceso a cámara aquí. Usa "Subir foto" como alternativa.</div>';
+    return;
+  }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    camBox.innerHTML='<video autoplay playsinline muted></video><button class="btn-primary" id="shotBtn" style="position:absolute;bottom:8px">Capturar</button>';
+    const video=camBox.querySelector('video'); video.srcObject=stream; await video.play().catch(()=>{});
+    document.getElementById('shotBtn').onclick=()=>{
+      const c=document.createElement('canvas');c.width=video.videoWidth||640;c.height=video.videoHeight||480;
+      c.getContext('2d').drawImage(video,0,0,c.width,c.height);
+      capturedImg=c.toDataURL('image/jpeg',0.85);
+      stream.getTracks().forEach(t=>t.stop());
+      camBox.innerHTML=`<img src="${capturedImg}">`;
+      document.getElementById('analyzeBtn').disabled=false;
+    };
+  }catch(err){
+    let msg='No se pudo acceder a la cámara.';
+    if(err && err.name==='NotAllowedError') msg='Permiso de cámara denegado. Revisa los permisos del sitio en tu navegador.';
+    else if(err && err.name==='NotFoundError') msg='No se detectó ninguna cámara en este dispositivo.';
+    else msg='La vista previa de Claude restringe el acceso a la cámara dentro de su marco (iframe). Usa "Subir foto": puedes hacer la foto con la cámara nativa de tu móvil y subirla igual. Una vez exportada fuera de Claude (ver más abajo), la cámara funciona de forma directa.';
+    camBox.innerHTML='<div class="note warn" style="margin:10px">'+msg+'</div>';
+  }
+};
+document.getElementById('analyzeBtn').onclick=async()=>{
+  if(!capturedImg) return;
+  const out=document.getElementById('photoResult');
+  out.innerHTML='<div class="empty">Analizando la imagen…</div>';
+  try{
+    const sampleFn = window.claude ? await window.claude.use('sample') : null;
+    if(!sampleFn) throw new Error('no-sample');
+    const b64=capturedImg.split(',')[1];
+    const byteChars=atob(b64); const bytes=new Uint8Array(byteChars.length);
+    for(let i=0;i<byteChars.length;i++) bytes[i]=byteChars.charCodeAt(i);
+    const blob=new Blob([bytes],{type:'image/jpeg'});
+    const res=await sampleFn('Enumera en español, en una lista separada por comas y sin texto adicional, los alimentos que se ven en esta foto.',{images:[blob]});
+    const names=(res.text||'').split(',').map(s=>s.trim()).filter(Boolean).slice(0,8);
+    out.innerHTML = '<p class="sub">Sugerencias (revisa y confirma):</p>'+ names.map(n=>{
+      const match=ALLFOODS().find(f=>nrm(f.n).includes(nrm(n))||nrm(n).includes(nrm(f.n)));
+      return `<div class="result-item" data-n="${match?match.n:''}"><span>${n}${match?'':' <span class=\"badge warn\">sin coincidencia</span>'}</span>${match?'<button class=\"btn-text add-rec\" data-n=\"'+match.n+'\">Añadir</button>':''}</div>`;
+    }).join('');
+    out.querySelectorAll('.add-rec').forEach(el=>el.onclick=()=>{const f=ALLFOODS().find(x=>x.n===el.dataset.n);addIngredient({name:f.n,k:f.k,p:f.p,c:f.c,f:f.f,qty:100,unit:'g',unitG:f.u,cooked:f.st==='cocido'});toast('Añadido');go('analizar')});
+  }catch(err){
+    out.innerHTML='<div class="note warn">El reconocimiento por IA no está disponible ahora mismo en esta vista. Puedes buscar el alimento manualmente en "Alimentos".</div>';
+  }
+};
+
+// ---------- AJUSTES ----------
+document.querySelectorAll('#themeSeg button').forEach(b=>b.onclick=()=>{settings.theme=b.dataset.t;LS.set('nutrilab_settings',settings);applyTheme();document.querySelectorAll('#themeSeg button').forEach(x=>x.classList.toggle('on',x===b))});
+document.querySelectorAll('#decSeg button').forEach(b=>b.onclick=()=>{settings.decimals=parseInt(b.dataset.d);LS.set('nutrilab_settings',settings);document.querySelectorAll('#decSeg button').forEach(x=>x.classList.toggle('on',x===b));renderIngredients()});
+(function initSettingsUI(){
+  document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.t===settings.theme));
+  document.querySelectorAll('#decSeg button').forEach(b=>b.classList.toggle('on',parseInt(b.dataset.d)===settings.decimals));
+})();
+document.getElementById('exportBackup').onclick=async()=>{
+  const data=JSON.stringify({recipes,favorites,customFoods,settings},null,2);
+  try{
+    const downloads = window.claude ? await window.claude.use('downloads') : null;
+    if(downloads){await downloads.save({filename:'nutrilab-backup.json',data});toast('Copia de seguridad guardada');return}
+    throw new Error('no-downloads');
+  }catch(e){
+    await navigator.clipboard?.writeText(data).catch(()=>{});
+    toast('Descarga no disponible aquí: copia de seguridad copiada al portapapeles');
+  }
+};
+document.getElementById('importBackupBtn').onclick=()=>document.getElementById('importBackup').click();
+document.getElementById('importBackup').addEventListener('change',e=>{
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const d=JSON.parse(ev.target.result);
+      recipes=d.recipes||recipes; favorites=d.favorites||favorites; customFoods=d.customFoods||customFoods; settings=d.settings||settings;
+      LS.set('nutrilab_recipes',recipes);LS.set('nutrilab_favorites',favorites);LS.set('nutrilab_custom_foods',customFoods);LS.set('nutrilab_settings',settings);
+      applyTheme(); toast('Copia de seguridad importada'); renderRoute();
+    }catch(err){toast('Archivo no válido')}
+  };
+  reader.readAsText(file);
+});
+document.getElementById('clearData').onclick=()=>{
+  if(!confirm('¿Eliminar todas las recetas, favoritos y ajustes guardados en este navegador? Esta acción no se puede deshacer.')) return;
+  ['nutrilab_recipes','nutrilab_favorites','nutrilab_custom_foods','nutrilab_settings'].forEach(k=>localStorage.removeItem(k));
+  recipes=[];favorites=[];customFoods=[];settings={theme:'auto',decimals:1};
+  applyTheme(); toast('Datos eliminados'); renderRoute();
+};
+
+renderRoute();
+</script>
+</body>
+</html>
